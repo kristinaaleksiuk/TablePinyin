@@ -59,7 +59,10 @@ input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(-
 .word span{background:var(--ac2);border:1px solid var(--ac);border-radius:10px;padding:2px 10px;cursor:pointer}
 .sv{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:20px}
 .sv span{flex:1}
-input[type=checkbox]{flex:none;width:18px;height:18px;padding:0}
+input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin-top:3px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:5px 0;font-size:15px;cursor:pointer}
+.art p{margin:4px 0;font-size:15px}
+.art .it{padding:8px 0;border-bottom:1px solid var(--bd)}.art .it:last-child{border:0}
 </style>
 </head>
 <body>
@@ -81,7 +84,6 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0}
   <div class="card hide" id="tonebox"><p class="lbl" id="toneLbl">Тоны</p><div class="row tones" id="tones"></div></div>
  <div class="card"><p class="lbl">Выбрано: <b id="cnt">0</b></p><div class="tray" id="tray">—</div>
   <div class="act"><button id="clear">Очистить</button><button class="big" id="go">К сопоставлению →</button></div></div>
-<div class="card"><p class="lbl" id="offLbl">Работа без интернета: скачайте записи на устройство один раз, пока есть сеть.</p><div class="act"><button id="offBtn">📥 Скачать все записи на устройство</button></div></div>
 </section>
 
 <section id="p2" class="hide">
@@ -106,6 +108,7 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0}
   <div class="row ini" id="rIni"></div>
   <div class="row syl" id="rSyl" style="margin-top:8px"></div>
   <div class="row tones" id="rTones" style="margin-top:8px"></div></div>
+ <div class="card art"><p class="lbl">Положение языка и губ (по вашим презентациям). Отметьте пункты, когда проверите их перед записью.</p><div id="rArt">Выберите слог, и здесь появится описание.</div></div>
  <div class="card"><p class="lbl" style="font-size:28px;color:var(--tx)" id="rTarget">Слог не выбран</p>
   <div class="act"><button id="rRef">🔊 Эталон</button><button class="big" id="rRec">🎙 Записать</button><button id="rMine">▶ Моя запись</button><button id="rBoth">⇄ Сравнить на слух</button></div>
   <p class="lbl" style="margin:8px 0" id="rStatus">Выберите слог, нажмите «Записать», произнесите его один раз (до 3 секунд).</p>
@@ -114,7 +117,6 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0}
   <p id="rRes" style="margin:0"></p></div>
  <p class="lbl">Запись остаётся на вашем устройстве и никуда не отправляется. Оценка приблизительная: она сравнивает только мелодию тона.</p>
 </section>
-<label class="lbl" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="synth"> Озвучивать синтезатором, если файла с записью нет</label>
 <p class="note" id="note"></p>
 </main>
 <script>
@@ -127,23 +129,12 @@ const plain=s=>s.replace("v","ü");
 const $=id=>document.getElementById(id);
 const sel=new Set();let cur=null,last=null;
 
-function speak(s,t){
-  if(!SYNTH){$("note").textContent="Не найден файл audio/"+s+t+".mp3 (синтезатор выключен).";return}
-  if(!window.speechSynthesis){$("note").textContent="Звук недоступен: нет записи и нет синтезатора речи в браузере.";return}
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(mark(s,t));
-  u.lang="zh-CN";u.rate=0.7;
-  const v=speechSynthesis.getVoices().find(x=>/^zh/i.test(x.lang));
-  if(v)u.voice=v;
-  $("note").textContent="Запись не загрузилась, играет синтезатор речи (звучание приблизительное).";
-  speechSynthesis.speak(u);
-}
 const k0=(s,t)=>s+t+".mp3";
 function play(s,t){
   $("note").textContent="";
   const k=s+t,SRC=["audio/"+k0(s,t),"https://storage.yandexcloud.net/buyilehu/audio/pinyin/"+k0(s,t),BASE+k0(s,t)];
   const next=i=>{
-    if(i>=SRC.length){speak(s,t);return}
+    if(i>=SRC.length){$("note").textContent="Не найден файл audio/"+k0(s,t);return}
     let failed=false;
     const fail=()=>{if(!failed){failed=true;next(i+1)}};
     const a=new Audio(SRC[i]);
@@ -152,7 +143,6 @@ function play(s,t){
   };
   next(0);
 }
-if(window.speechSynthesis)speechSynthesis.getVoices();
 function renderIni(){
   $("ini").innerHTML="";
   for(const k in D){const b=document.createElement("button");b.textContent=k;b.className=cur===k?"on":"";b.onclick=()=>{cur=k;renderIni();renderSyl()};$("ini").appendChild(b)}
@@ -251,11 +241,10 @@ $("tbl").onclick=e=>{
   renderTable();renderTray();
 };
 
-let SYNTH=false;try{SYNTH=localStorage.getItem("synth")==="1"}catch(_){}
 let W=[],wIni="★",wSyl=null,seq=0,curA=null,curR=null;
 let SAVED=[];try{SAVED=JSON.parse(localStorage.getItem("pwords")||"[]")}catch(_){}
 const persist=()=>{try{localStorage.setItem("pwords",JSON.stringify(SAVED))}catch(_){}};
-function stopAudio(){seq++;if(curA){curA.pause();curA=null}if(curR){curR(false);curR=null}if(window.speechSynthesis)speechSynthesis.cancel()}
+function stopAudio(){seq++;if(curA){curA.pause();curA=null}if(curR){curR(false);curR=null}}
 function playAsync(s,t,id){
   return new Promise(async done=>{
     const k=s+t,SRC=["audio/"+k+".mp3","https://storage.yandexcloud.net/buyilehu/audio/pinyin/"+k+".mp3",BASE+k+".mp3"];
@@ -265,10 +254,7 @@ function playAsync(s,t,id){
       if(ok)return done();
     }
     if(id!==seq)return done();
-    if(!SYNTH||!window.speechSynthesis){$("note").textContent="Не найден файл audio/"+s+t+".mp3";return done()}
-    const u=new SpeechSynthesisUtterance(mark(s,t));u.lang="zh-CN";u.rate=.7;
-    const v=speechSynthesis.getVoices().find(x=>/^zh/i.test(x.lang));if(v)u.voice=v;
-    u.onend=u.onerror=()=>done();speechSynthesis.speak(u);
+    $("note").textContent="Не найден файл audio/"+s+t+".mp3";done();
   });
 }
 async function playList(list,gap,show){
@@ -317,7 +303,6 @@ function addTyped(){
   renderWord();
 }
 $("t3").onclick=()=>{tab(3);renderW()};
-$("synth").checked=SYNTH;$("synth").onchange=e=>{SYNTH=e.target.checked;try{localStorage.setItem("synth",SYNTH?"1":"0")}catch(_){}};
 $("wAdd").onclick=addTyped;
 $("wIn").onkeydown=e=>{if(e.key==="Enter")addTyped()};
 $("wPlay").onclick=()=>playList(W,120,true);
@@ -397,6 +382,7 @@ function renderR(){
   for(const s of list)S.appendChild(mkBtn(plain(s),rSyl===s?"sel":"",()=>{rSyl=s;renderR()}));
   const T=$("rTones");T.innerHTML="";
   if(rSyl)for(let t=1;t<=4;t++)T.appendChild(mkBtn(mark(rSyl,t),tgt&&tgt.s===rSyl&&tgt.t===t?"on":"",()=>{setTarget(rSyl,t);renderR()}));
+  renderArt(rSyl||(tgt&&tgt.s));
 }
 const playUrl=u=>new Promise(r=>{const a=new Audio(u);curA=a;curR=r;a.onended=()=>r();a.onerror=()=>r();a.play().catch(()=>r())});
 $("t4").onclick=()=>{tab(4);renderR();draw()};
@@ -428,24 +414,104 @@ $("rRec").onclick=async()=>{
 };
 
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-$("offBtn").onclick=async()=>{
-  if(!("caches" in window))return $("offLbl").textContent="Этот браузер не поддерживает работу без интернета.";
-  const c=await caches.open("pinyin-v1"),list=[];
-  for(const s of ALL)for(let t=1;t<=4;t++)list.push("audio/"+s+t+".mp3");
-  let i=0,ok=0,miss=0;$("offBtn").disabled=true;
-  const upd=()=>{$("offLbl").textContent="Сохраняю записи: "+(ok+miss)+" из "+list.length+(miss?" (не найдено: "+miss+")":"")};
-  const work=async()=>{
-    while(i<list.length){
-      const u=list[i++];
-      try{if(await c.match(u))ok++;else{const r=await fetch(u);if(r.ok){await c.put(u,r);ok++}else miss++}}catch(_){miss++}
-      if((ok+miss)%20===0)upd();
-    }
-  };
-  await Promise.all([work(),work(),work(),work(),work(),work()]);
-  upd();$("offBtn").disabled=false;
-  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
-  $("offLbl").textContent="Готово: на устройстве "+ok+" записей"+(miss?", не найдено "+miss+" (нет такого файла в audio/)":"")+". Теперь приложение работает без интернета.";
+
+const LIPS={s:"😁 растянуты",o:"😗 округлены",n:"😐 нейтральны",c:"🤐 сомкнуты",f:"🦷 нижняя губа у верхних зубов"};
+const ART_I={
+b:{l:"c",y:"язык свободно лежит во рту",g:"плотно сомкнуты, создают полную преграду",v:"не озвончать: звук глухой, без придыхания. Как русское «п», но без выдоха."},
+p:{l:"c",g:"плотно сомкнуты",v:"сильное придыхание: шёпотом «пу» похоже на задувание свечи."},
+m:{l:"c",y:"язык свободно лежит на дне рта",g:"плотно сомкнуты, без напряжения",v:"всегда твёрдый (нет «мь»); встречается только в начале слога."},
+f:{l:"f",y:"язык свободно лежит на дне рта",g:"нижняя губа слегка касается верхних зубов, верхняя не участвует",v:"всегда твёрдый, как русское «ф» в слове «факт»."},
+d:{y:"кончик и передняя часть спинки плотно прижаты к альвеолам (бугоркам за верхними зубами); боковые края касаются верхних боковых зубов",v:"глухой, без придыхания (не звонкий русский «д»)."},
+t:{y:"как для [d]: кончик и передняя часть спинки у альвеол",v:"сильное придыхание: выдохните как можно больше воздуха."},
+n:{y:"кончик и передняя часть спинки плотно прижаты к верхним зубам и альвеолам, боковые края касаются боковых зубов; нёбо опущено, воздух идёт через нос",g:"разомкнуты, положение зависит от следующего гласного",v:"всегда твёрдый (нет «нь»); кончик у альвеол, как в английском «no»."},
+l:{y:"кончик и передняя часть спинки прижаты к альвеолам; боковые края опущены: воздух идёт по бокам",v:"всегда твёрдый, даже перед i и ü (нет «ль»)."},
+g:{y:"задняя часть спинки плотно прижата к мягкому нёбу; кончик опущен и лежит у нижних зубов",v:"глухой, без придыхания (как «г» в конце слова «сапог»)."},
+k:{y:"как для [g]: задняя часть спинки у мягкого нёба, кончик у нижних зубов",v:"сильное придыхание."},
+h:{y:"задняя часть спинки поднята к мягкому нёбу, но не касается его: остаётся щель с отчётливым трением; кончик опущен к нижним зубам"},
+j:{l:"s",y:"средняя часть языка широко прижата к твёрдому нёбу (смычка); кончик за нижними зубами",g:"широкая улыбка",v:"быстро снять язык с нёба, без придыхания; звук короткий и сухой. Не русское «дж»."},
+q:{l:"s",y:"позиция как для [j], смычка слабее",g:"широкая улыбка",v:"сильный резкий выдох: ладонь у рта должна почувствовать струю воздуха."},
+x:{l:"s",y:"средняя часть языка приближается к твёрдому нёбу, образуя узкую щель; кончик за нижними зубами",g:"широкая улыбка",v:"свистяще-шипящий звук. Не русские «ш» и «щ»."},
+zh:{y:"кончик языка отодвинут назад и приподнят к твёрдому нёбу, зубов не касается; язык складывается «ложечкой» (та же позиция, что для sh, ch, r)"},
+ch:{y:"позиция языка как для [sh]: сначала полностью перекрыть воздух языком, затем с силой выдохнуть через щель",v:"не произносить как русское «ч»."},
+sh:{l:"n",y:"кончик языка отодвинут назад и приподнят к твёрдому нёбу, образуя щель; зубов не касается; боковые края прижаты к верхним зубам",g:"расслаблены или растянуты (не трубочкой)"},
+r:{y:"позиция как для [sh]: кончик назад и вверх, не касаясь нёба; широкая щель",g:"расслаблены",v:"произнести долгий [shhh] и добавить голос. Кончик неподвижен, никакой вибрации."},
+/* z: в презентации написано «нижние зубы», что противоречит слайду про [c]; здесь позиция как у [c] и [s]. Проверьте у преподавателя. */
+z:{y:"кончик языка у основания верхних зубов (позиция как для [c] и [s])",v:"твёрдый, короткий звук, глухой. Тверже и короче русского «ц»."},
+c:{y:"позиция как для [s]: кончик упирается в основание верхних зубов (альвеолы)",v:"очень сильное придыхание, почти свист; единый звук, не «т» + «с»."},
+s:{y:"кончик языка касается или почти касается задней стороны верхних зубов",v:"всегда твёрдый, как «с» в слове «сыр» (не «синий»)."},
+y:{l:"s",y:"передняя часть спинки высоко к твёрдому нёбу, как для [i]",g:"растянуты, как в улыбке",v:"очень краткое «и», почти «й»; y пишется вместо i в начале слога."},
+w:{l:"o",y:"задняя часть спинки слегка приподнята, как для «у»",g:"слегка округлены и вытянуты вперёд, как для краткого «у»",v:"нет смычки и трения: слабый «мостик» к следующему гласному. Не русское «в»."}
 };
+const ART_F={
+a:{l:"n",y:"лежит плоско, спинка слегка приподнята к центру нёба; кончик у нижних зубов",g:"нейтральны, не округлены и не растянуты; рот широко открыт, челюсть опущена",v:"не оттягивать язык назад, держать по центру."},
+o:{l:"o",g:"слегка округлены",v:"после b, p, m, f звучит как [uo]: buo, puo, muo, fuo."},
+e:{l:"n",y:"спинка поднята к мягкому нёбу, но ниже, чем для «у»; кончик у нижних зубов",g:"нейтральны, слегка растянуты, без напряжения",v:"звук между русскими «э» и «ы»."},
+i:{l:"s",y:"передняя часть спинки высоко поднята к твёрдому нёбу; кончик упирается в нижние зубы",g:"растянуты в стороны, как в улыбке",v:"напряжённее и выше, чем русское «и»."},
+i_z:{v:"в слогах zi, ci, si звук похож на русское «ы», но более переднее."},
+i_zh:{v:"в слогах zhi, chi, shi, ri звук похож на твёрдое «ы», но язык оттянут назад ещё сильнее."},
+u:{l:"o",y:"оттянут назад, задняя часть спинки поднята к мягкому нёбу; кончик опущен, зубов не касается",g:"округлены и сильно вытянуты вперёд, как для свиста",v:"губы напряжённее, чем для русского «у»."},
+"ü":{l:"o",y:"передняя часть спинки высоко к твёрдому нёбу, как для «и»; кончик у нижних зубов",g:"округлены и вытянуты вперёд, как для «у», но отверстие меньше",v:"язык в позиции «и», губы в позиции «у». После j, q, x, y пишется u."},
+ai:{l:"n",y:"движется от низкого положения [a] вверх к [i]",g:"рот широко открыт для [a]",v:"второй элемент короткий, ненапряжённый. Открывайте рот шире, не «лайка»."},
+ei:{v:"первый элемент — более открытый звук, близкий к [ə]; второй — короткий, ненапряжённый [i]. Не растягивать [i]: чёткое «эй», звук плоский и собранный."},
+ao:{l:"o",y:"первый элемент — задний, глубокий [ɑ]: корень языка отодвинут назад, звук «горловой», как при зевке",g:"рот широко открыт, не растянуты; к концу заметно округляются",v:"слитный дифтонг, не «а-о» как в «хаос»."},
+ou:{l:"o",y:"средний звук [o], затем короткий ненапряжённый [u]",g:"округляются по ходу звука, но не слишком сильно к концу",v:"не длинное «у» и не русское «оу»."},
+ia:{l:"s",v:"очень краткое i (как «й») + ясный открытый [ä]: быстрое «йа», не «и-и-а»."},
+ie:{l:"s",y:"рот довольно широко открыт для [ɛ] (как «e» в английском bed)",v:"краткое i + открытое «э»; второй элемент не русские «э» и «е»."},
+ua:{l:"o",g:"округляются в начале (краткий [w])",v:"плавное «уа», как в английском water."},
+uo:{l:"o",g:"в начале слегка округлены",v:"второй элемент — чёткий [o], более открытый, чем русское «о». После b, p, m, f, w пишется просто o."},
+iao:{l:"s",g:"к концу округляются",v:"краткое i + открытое a + o: слитный звук, ударение и длина на a."},
+iu:{l:"o",v:"на самом деле i + o + u: единое «йоу», не «и-о-у». Тон пишется над u (liú, jiǔ)."},
+uai:{l:"o",g:"в начале округлены",v:"краткое u + широкое a + краткое i: слитно, как английское why."},
+ui:{v:"на самом деле [uei]: быстрое «уэй», почти «уй». Тон пишется над i."},
+ian:{l:"s",v:"a здесь звучит как [ɛ] (как в bed): не «йан», а i + ɛ + n."},
+iang:{l:"s",v:"в отличие от ian, a сохраняет открытое звучание [ä]."},
+uan:{l:"o",v:"a открытое [ä]. После j, q, x, y пишется üan, звучит с ü."},
+uang:{l:"o",v:"a открытое и глубокое; звук «гнусавый», глубокий."},
+un:{l:"o",v:"на самом деле [uen]: e очень краткое, редуцированное."},
+in:{l:"s",y:"язык идёт вперёд, кончик вверху (у альвеол)",g:"растянуты",v:"чистый [in], i напряжённый, «улыбчивый»."},
+ing:{l:"s",y:"язык плоский, корень поднят к мягкому нёбу, кончик внизу",g:"растянуты",v:"не произносить [г] в конце."},
+ong:{l:"o",g:"слегка округлены",v:"o здесь читается как [ʊŋ] (как «oo» в book + ng). Не «онг»."}
+};
+const TAIL={
+n:{y:"кончик языка обязательно касается альвеол",v:"в конце слога n чёткий и короткий; не «глотать» его (hěn, а не «хэ»)."},
+ng:{y:"кончик внизу; корень языка поднимается к мягкому нёбу, воздух идёт через нос",v:"буква g не читается: никакого «г», это один цельный звук."}
+};
+const ZF={yi:"i",ya:"ia",ye:"ie",yao:"iao",you:"iu",yan:"ian",yang:"iang",yin:"in",ying:"ing",yong:"iong",yu:"ü",yue:"üe",yuan:"üan",yun:"ün",wu:"u",wa:"ua",wo:"uo",wai:"uai",wei:"ui",wan:"uan",wen:"un",wang:"uang",weng:"ueng"};
+function parts(s){
+  const m=/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])/.exec(s),ini=m?m[0]:"";
+  let fin=(ini==="y"||ini==="w")?(ZF[s]||s.slice(1)):s.slice(ini.length);
+  fin=fin.replace("v","ü");
+  if(ini&&"jqx".includes(ini)&&fin[0]==="u")fin="ü"+fin.slice(1);
+  return {ini,fin};
+}
+function finItems(ini,fin){
+  if(fin==="i"&&["z","c","s"].includes(ini))return [ART_F.i,ART_F.i_z];
+  if(fin==="i"&&["zh","ch","sh","r"].includes(ini))return [ART_F.i,ART_F.i_zh];
+  if(ART_F[fin])return [ART_F[fin]];
+  const tl=/ng$/.test(fin)?"ng":/n$/.test(fin)?"n":null,base=tl?fin.replace(/ng?$/,""):fin,o=[];
+  if(fin[0]==="ü")o.push(ART_F["ü"]);else if(base==="a")o.push(ART_F.a);
+  if(tl)o.push(TAIL[tl]);
+  return o;
+}
+function artHtml(h,list){
+  let s='<div class="it"><b>'+h+'</b>';
+  const l=list.find(o=>o.l);if(l)s+=' <span style="color:var(--mu)">'+LIPS[l.l]+'</span>';
+  for(const o of list){
+    if(o.y)s+='<label class="chk"><input type="checkbox"><span><b>Язык:</b> '+o.y+'</span></label>';
+    if(o.g)s+='<label class="chk"><input type="checkbox"><span><b>Губы:</b> '+o.g+'</span></label>';
+    if(o.v)s+='<p><b>Важно:</b> '+o.v+'</p>';
+  }
+  return s+'</div>';
+}
+function renderArt(s){
+  const box=$("rArt");
+  if(!s){box.textContent="Выберите слог, и здесь появится описание.";return}
+  const {ini,fin}=parts(s);let h="";
+  if(ART_I[ini])h+=artHtml("Начальный звук ["+ini+"]",[ART_I[ini]]);
+  const fi=finItems(ini,fin);
+  if(fi.length)h+=artHtml("Финаль ["+fin+"]",fi);
+  box.innerHTML=h||"Для слога «"+plain(s)+"» в ваших презентациях пока нет описания.";
+}
 renderIni();renderSyl();renderTable();renderTray();
 </script>
 </body>
