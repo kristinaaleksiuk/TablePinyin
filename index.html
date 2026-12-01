@@ -84,6 +84,7 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin-top:3px}
   <div class="card hide" id="tonebox"><p class="lbl" id="toneLbl">Тоны</p><div class="row tones" id="tones"></div></div>
  <div class="card"><p class="lbl">Выбрано: <b id="cnt">0</b></p><div class="tray" id="tray">—</div>
   <div class="act"><button id="clear">Очистить</button><button class="big" id="go">К сопоставлению →</button></div></div>
+<p class="lbl" id="offSt" style="margin:0 0 8px"></p>
 </section>
 
 <section id="p2" class="hide">
@@ -415,6 +416,29 @@ $("rRec").onclick=async()=>{
 
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 
+const AUDIO_V=1; /* увеличьте число, если добавили новые записи в audio/ и хотите, чтобы устройства докачали их */
+async function cacheAll(){
+  const key="pinyin-audio-done-"+AUDIO_V;
+  try{if(localStorage.getItem(key)==="1"){$("offSt").textContent="Записи сохранены на устройстве: приложение работает без интернета.";return}}catch(_){}
+  if(!("caches" in window)||!navigator.onLine)return;
+  const c=await caches.open("pinyin-audio"),list=[];
+  for(const s of ALL)for(let t=1;t<=4;t++)list.push("audio/"+s+t+".mp3");
+  let i=0,ok=0,miss=0;const st=$("offSt");
+  const work=async()=>{
+    while(i<list.length){
+      const u=list[i++];
+      try{if(await c.match(u))ok++;else{const r=await fetch(u);if(r.ok){await c.put(u,r);ok++}else miss++}}catch(_){miss++;if(!navigator.onLine)return}
+      if((ok+miss)%25===0)st.textContent="Сохраняю записи для работы без интернета: "+(ok+miss)+" из "+list.length;
+    }
+  };
+  await Promise.all([work(),work(),work(),work()]);
+  if(ok+miss<list.length){st.textContent="Загрузка записей прервана: продолжится при следующем открытии с интернетом.";return}
+  try{localStorage.setItem(key,"1")}catch(_){}
+  st.textContent="Записи сохранены на устройстве ("+ok+(miss?", не найдено "+miss:"")+"): приложение работает без интернета.";
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
+}
+addEventListener("load",()=>setTimeout(()=>{cacheAll().catch(()=>{})},3000));
+
 const LIPS={s:"😁 растянуты",o:"😗 округлены",n:"😐 нейтральны",c:"🤐 сомкнуты",f:"🦷 нижняя губа у верхних зубов"};
 const ART_I={
 b:{l:"c",y:"язык свободно лежит во рту",g:"плотно сомкнуты, создают полную преграду",v:"не озвончать: звук глухой, без придыхания. Как русское «п», но без выдоха."},
@@ -434,8 +458,7 @@ x:{l:"s",y:"средняя часть языка приближается к т�
 zh:{y:"кончик языка отодвинут назад и приподнят к твёрдому нёбу, зубов не касается; язык складывается «ложечкой» (та же позиция, что для sh, ch, r)"},
 ch:{y:"позиция языка как для [sh]: сначала полностью перекрыть воздух языком, затем с силой выдохнуть через щель",v:"не произносить как русское «ч»."},
 sh:{l:"n",y:"кончик языка отодвинут назад и приподнят к твёрдому нёбу, образуя щель; зубов не касается; боковые края прижаты к верхним зубам",g:"расслаблены или растянуты (не трубочкой)"},
-r:{y:"позиция как для [sh]: кончик назад и вверх, не касаясь нёба; широкая щель",g:"расслаблены",v:"произнести долгий [shhh] и добавить голос. Кончик неподвижен, никакой вибрации."}, 
-z:«нижние зубы», что противоречит слайду про [c]; здесь позиция как у [c] и [s]. 
+r:{y:"позиция как для [sh]: кончик назад и вверх, не касаясь нёба; широкая щель",g:"расслаблены",v:"произнести долгий [shhh] и добавить голос. Кончик неподвижен, никакой вибрации."},
 z:{y:"кончик языка у основания верхних зубов (позиция как для [c] и [s])",v:"твёрдый, короткий звук, глухой. Тверже и короче русского «ц»."},
 c:{y:"позиция как для [s]: кончик упирается в основание верхних зубов (альвеолы)",v:"очень сильное придыхание, почти свист; единый звук, не «т» + «с»."},
 s:{y:"кончик языка касается или почти касается задней стороны верхних зубов",v:"всегда твёрдый, как «с» в слове «сыр» (не «синий»)."},
