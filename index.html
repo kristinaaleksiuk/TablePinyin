@@ -63,6 +63,8 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin-top:3px}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:5px 0;font-size:15px;cursor:pointer}
 .art p{margin:4px 0;font-size:15px}
 .art .it{padding:8px 0;border-bottom:1px solid var(--bd)}.art .it:last-child{border:0}
+button.nf:not(.sel):not(.on){color:#9a9a9a;background:rgba(128,128,128,.16)}
+#tbl td button.nf:not(.sel){color:#9a9a9a;background:rgba(128,128,128,.18)}
 </style>
 </head>
 <body>
@@ -77,7 +79,7 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin-top:3px}
 </div>
 
 <section id="p1">
- <div class="card"><p class="lbl">Таблица слогов: нажмите на слог, чтобы выбрать его и послушать тоны. Заголовок строки или столбца выбирает всё сразу.</p><div class="wrap"><table id="tbl"></table></div></div>
+ <div class="card"><p class="lbl">Таблица слогов: нажмите на слог, чтобы выбрать его и послушать тоны. Заголовок строки или столбца выбирает всё сразу. Серым отмечены слоги, для которых нет записи в папке audio.</p><div class="wrap"><table id="tbl"></table></div></div>
  <div class="card hide"><p class="lbl">Начальный звук (инициаль)</p><div class="row ini" id="ini"></div></div>
  <div class="card hide"><p class="lbl" id="grpLbl">Слоги</p><div class="row syl" id="syl"></div>
   <div class="act"><button id="all">Выбрать все</button><button id="none">Снять группу</button></div></div>
@@ -109,7 +111,7 @@ input[type=checkbox]{flex:none;width:18px;height:18px;padding:0;margin-top:3px}
   <div class="row ini" id="rIni"></div>
   <div class="row syl" id="rSyl" style="margin-top:8px"></div>
   <div class="row tones" id="rTones" style="margin-top:8px"></div></div>
- <div class="card art"><p class="lbl">Положение языка и губ. Отметьте пункты, когда проверите их перед записью.</p><div id="rArt">Выберите слог, и здесь появится описание.</div></div>
+ <div class="card art"><p class="lbl">Положение языка и губ (по вашим презентациям). Отметьте пункты, когда проверите их перед записью.</p><div id="rArt">Выберите слог, и здесь появится описание.</div></div>
  <div class="card"><p class="lbl" style="font-size:28px;color:var(--tx)" id="rTarget">Слог не выбран</p>
   <div class="act"><button id="rRef">🔊 Эталон</button><button class="big" id="rRec">🎙 Записать</button><button id="rMine">▶ Моя запись</button><button id="rBoth">⇄ Сравнить на слух</button></div>
   <p class="lbl" style="margin:8px 0" id="rStatus">Выберите слог, нажмите «Записать», произнесите его один раз (до 3 секунд).</p>
@@ -158,7 +160,7 @@ function renderSyl(){
 function showTones(s){
   $("tonebox").classList.remove("hide");$("toneLbl").textContent="Тоны: "+plain(s)+" (нажмите, чтобы послушать)";
   const t=$("tones");t.innerHTML="";
-  for(let i=1;i<=4;i++){const b=document.createElement("button");b.textContent="🔊 "+mark(s,i);b.onclick=()=>play(s,i);t.appendChild(b)}
+  for(let i=1;i<=4;i++){const b=document.createElement("button");b.textContent="🔊 "+mark(s,i);if(miss1(s,i))b.className="nf";b.onclick=()=>play(s,i);t.appendChild(b)}
 }
 function renderTray(){
   $("cnt").textContent=sel.size;
@@ -181,8 +183,8 @@ let items=[],pl=null,pr=null,done=0,errs=0;
 function newRound(){
   $("win").classList.add("hide");$("note").textContent="";
   const g=$("game");g.innerHTML="";
-  if(sel.size<2){g.innerHTML='<div class="card" style="grid-column:1/-1">Выберите хотя бы 2 слога на первой вкладке.</div>';$("prog").textContent="";$("err").textContent="";return}
-  items=shuf([...sel]).slice(0,6).map((s,i)=>({id:i,s,t:1+Math.floor(Math.random()*4)}));
+  if([...sel].filter(s=>!noAudio(s)).length<2){g.innerHTML='<div class="card" style="grid-column:1/-1">Выберите хотя бы 2 слога с записью (не серых) на первой вкладке.</div>';$("prog").textContent="";$("err").textContent="";return}
+  items=shuf([...sel].filter(s=>!noAudio(s))).slice(0,6).map((s,i)=>{const ts=[1,2,3,4].filter(t=>!miss1(s,t));return {id:i,s,t:ts[Math.floor(Math.random()*ts.length)]}});
   pl=pr=null;done=0;errs=0;upd();
   const L=shuf(items),R=shuf(items);
   for(let i=0;i<items.length;i++){
@@ -224,7 +226,7 @@ function renderTable(){
   let h='<thead><tr><th></th>'+FIN.map(g=>'<th colspan="'+g[1].length+'" class="grp">'+g[0]+'</th>').join("")+'</tr><tr><th></th>'+FL.map(f=>'<th class="fh" data-f="'+f+'">'+f+'</th>').join("")+'</tr></thead><tbody>';
   for(const r of ROWS){
     h+='<tr><th class="rh" data-r="'+r+'">'+r+'</th>';
-    for(const f of FL){const n=cellName(r,f);h+=n?'<td><button data-s="'+n+'" class="'+(sel.has(n)?"sel":"")+'">'+plain(n)+'</button></td>':'<td></td>'}
+    for(const f of FL){const n=cellName(r,f);h+=n?'<td><button data-s="'+n+'" class="'+(sel.has(n)?"sel":"")+(noAudio(n)?" nf":"")+'">'+plain(n)+'</button></td>':'<td></td>'}
     h+='</tr>';
   }
   $("tbl").innerHTML=h+'</tbody>';
@@ -276,9 +278,9 @@ function renderW(){
   for(const k of ["★",...Object.keys(D)])I.appendChild(mkBtn(k,wIni===k?"on":"",()=>{wIni=k;wSyl=null;renderW()}));
   const list=wIni==="★"?[...sel]:D[wIni],S=$("wSyl");S.innerHTML="";
   if(!list.length)S.textContent="Нет выбранных слогов: отметьте их на вкладке 1 или выберите начальный звук.";
-  for(const s of list)S.appendChild(mkBtn(plain(s),wSyl===s?"sel":"",()=>{wSyl=s;renderW()}));
+  for(const s of list)S.appendChild(mkBtn(plain(s),(wSyl===s?"sel":"")+(noAudio(s)?" nf":""),()=>{wSyl=s;renderW()}));
   const T=$("wTones");T.innerHTML="";
-  if(wSyl)for(let t=1;t<=4;t++)T.appendChild(mkBtn("🔊 "+mark(wSyl,t),"",()=>{W.push({s:wSyl,t});renderWord();stopAudio();playAsync(wSyl,t,seq)}));
+  if(wSyl)for(let t=1;t<=4;t++)T.appendChild(mkBtn("🔊 "+mark(wSyl,t),miss1(wSyl,t)?"nf":"",()=>{W.push({s:wSyl,t});renderWord();stopAudio();playAsync(wSyl,t,seq)}));
   renderWord();renderSaved();
 }
 function renderWord(cur=-1){
@@ -380,9 +382,9 @@ function renderR(){
   for(const k of ["★",...Object.keys(D)])I.appendChild(mkBtn(k,rIni===k?"on":"",()=>{rIni=k;rSyl=null;renderR()}));
   const list=rIni==="★"?[...sel]:D[rIni],S=$("rSyl");S.innerHTML="";
   if(!list.length)S.textContent="Нет выбранных слогов: отметьте их на вкладке 1 или выберите начальный звук.";
-  for(const s of list)S.appendChild(mkBtn(plain(s),rSyl===s?"sel":"",()=>{rSyl=s;renderR()}));
+  for(const s of list)S.appendChild(mkBtn(plain(s),(rSyl===s?"sel":"")+(noAudio(s)?" nf":""),()=>{rSyl=s;renderR()}));
   const T=$("rTones");T.innerHTML="";
-  if(rSyl)for(let t=1;t<=4;t++)T.appendChild(mkBtn(mark(rSyl,t),tgt&&tgt.s===rSyl&&tgt.t===t?"on":"",()=>{setTarget(rSyl,t);renderR()}));
+  if(rSyl)for(let t=1;t<=4;t++)T.appendChild(mkBtn(mark(rSyl,t),(tgt&&tgt.s===rSyl&&tgt.t===t?"on":"")+(miss1(rSyl,t)?" nf":""),()=>{setTarget(rSyl,t);renderR()}));
   renderArt(rSyl||(tgt&&tgt.s));
 }
 const playUrl=u=>new Promise(r=>{const a=new Audio(u);curA=a;curR=r;a.onended=()=>r();a.onerror=()=>r();a.play().catch(()=>r())});
@@ -416,24 +418,28 @@ $("rRec").onclick=async()=>{
 
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 
-const AUDIO_V=1; /* увеличьте число, если добавили новые записи в audio/ и хотите, чтобы устройства докачали их */
+const AUDIO_V=2; /* увеличьте число, если добавили новые записи в audio/ и хотите, чтобы устройства докачали их */
+const MKEY="pinyin-missing-"+AUDIO_V,MISS=new Set();
+try{JSON.parse(localStorage.getItem(MKEY)||"[]").forEach(k=>MISS.add(k))}catch(_){}
+const miss1=(s,t)=>MISS.has(s+t),noAudio=s=>[1,2,3,4].every(t=>MISS.has(s+t));
 async function cacheAll(){
   const key="pinyin-audio-done-"+AUDIO_V;
   try{if(localStorage.getItem(key)==="1"){$("offSt").textContent="Записи сохранены на устройстве: приложение работает без интернета.";return}}catch(_){}
   if(!("caches" in window)||!navigator.onLine)return;
   const c=await caches.open("pinyin-audio"),list=[];
   for(const s of ALL)for(let t=1;t<=4;t++)list.push("audio/"+s+t+".mp3");
-  let i=0,ok=0,miss=0;const st=$("offSt");
+  let i=0,ok=0,miss=0,bad=0;const st=$("offSt");MISS.clear();
   const work=async()=>{
     while(i<list.length){
       const u=list[i++];
-      try{if(await c.match(u))ok++;else{const r=await fetch(u);if(r.ok){await c.put(u,r);ok++}else miss++}}catch(_){miss++;if(!navigator.onLine)return}
+      try{if(await c.match(u))ok++;else{const r=await fetch(u);if(r.ok){await c.put(u,r);ok++}else{miss++;if(r.status===404)MISS.add(u.slice(6,-4));else bad++}}}catch(_){bad++;miss++;if(!navigator.onLine)return}
       if((ok+miss)%25===0)st.textContent="Сохраняю записи для работы без интернета: "+(ok+miss)+" из "+list.length;
     }
   };
   await Promise.all([work(),work(),work(),work()]);
-  if(ok+miss<list.length){st.textContent="Загрузка записей прервана: продолжится при следующем открытии с интернетом.";return}
-  try{localStorage.setItem(key,"1")}catch(_){}
+  if(bad||ok+miss<list.length){st.textContent="Загрузка записей прервана: продолжится при следующем открытии с интернетом.";return}
+  try{localStorage.setItem(key,"1");localStorage.setItem(MKEY,JSON.stringify([...MISS]))}catch(_){}
+  renderTable();
   st.textContent="Записи сохранены на устройстве ("+ok+(miss?", не найдено "+miss:"")+"): приложение работает без интернета.";
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
 }
@@ -459,6 +465,7 @@ zh:{y:"кончик языка отодвинут назад и приподня
 ch:{y:"позиция языка как для [sh]: сначала полностью перекрыть воздух языком, затем с силой выдохнуть через щель",v:"не произносить как русское «ч»."},
 sh:{l:"n",y:"кончик языка отодвинут назад и приподнят к твёрдому нёбу, образуя щель; зубов не касается; боковые края прижаты к верхним зубам",g:"расслаблены или растянуты (не трубочкой)"},
 r:{y:"позиция как для [sh]: кончик назад и вверх, не касаясь нёба; широкая щель",g:"расслаблены",v:"произнести долгий [shhh] и добавить голос. Кончик неподвижен, никакой вибрации."},
+/* z: в презентации написано «нижние зубы», что противоречит слайду про [c]; здесь позиция как у [c] и [s]. Проверьте у преподавателя. */
 z:{y:"кончик языка у основания верхних зубов (позиция как для [c] и [s])",v:"твёрдый, короткий звук, глухой. Тверже и короче русского «ц»."},
 c:{y:"позиция как для [s]: кончик упирается в основание верхних зубов (альвеолы)",v:"очень сильное придыхание, почти свист; единый звук, не «т» + «с»."},
 s:{y:"кончик языка касается или почти касается задней стороны верхних зубов",v:"всегда твёрдый, как «с» в слове «сыр» (не «синий»)."},
@@ -533,7 +540,7 @@ function renderArt(s){
   if(ART_I[ini])h+=artHtml("Начальный звук ["+ini+"]",[ART_I[ini]]);
   const fi=finItems(ini,fin);
   if(fi.length)h+=artHtml("Финаль ["+fin+"]",fi);
-  box.innerHTML=h||"Для слога «"+plain(s)+"»";
+  box.innerHTML=h||"Для слога «"+plain(s)+"» в ваших презентациях пока нет описания.";
 }
 renderIni();renderSyl();renderTable();renderTray();
 </script>
