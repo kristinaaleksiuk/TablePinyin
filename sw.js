@@ -1,8 +1,8 @@
 // Сервис-воркер: хранит приложение и записи на устройстве для работы без интернета.
 // Если измените index.html и хотите, чтобы все получили новую версию сразу, увеличьте номер V.
-const V = "pinyin-v5";      // меняйте номер, когда обновляете index.html
+const V = "pinyin-v6";      // меняйте номер, когда обновляете index.html
 const AUD = "pinyin-audio"; // записи хранятся отдельно и не удаляются при смене V
-const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png?v=2", "icon-512.png?v=2"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
